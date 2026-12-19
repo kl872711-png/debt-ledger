@@ -1,0 +1,62 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>دفتر الديون</title>
+<style>
+:root{--g:#0a7d5a;--r:#c0392b}
+*{box-sizing:border-box}
+body{margin:0;font-family:sans-serif;background:#f3f4f6}
+header{background:var(--g);color:#fff;padding:16px;font-size:20px;font-weight:bold;padding-top:calc(16px + env(safe-area-inset-top))}
+.w{max-width:520px;margin:auto;padding:10px}
+.c{background:#fff;border-radius:12px;padding:12px;margin:8px 0;box-shadow:0 1px 3px #0002}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+input,textarea,button{width:100%;padding:11px;margin:4px 0;font-size:16px;border-radius:8px;border:1px solid #ccc;font-family:inherit}
+button{background:var(--g);color:#fff;border:0}
+button.s{background:#2563eb}button.d{background:var(--r)}button.l{background:#e5e7eb;color:#333}
+.red{color:var(--r)}.grn{color:var(--g)}small{color:#777}
+a{color:inherit;text-decoration:none}
+</style></head><body>
+<header>📒 دفتر الديون</header><div class="w" id="app"></div>
+<script>
+let D;try{D=JSON.parse(localStorage.getItem('dl'))}catch(e){}
+D=D||{p:[],t:[]};
+const save=()=>{try{localStorage.setItem('dl',JSON.stringify(D))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const bal=id=>D.t.filter(x=>x.p===id).reduce((s,x)=>s+(x.k==='d'?x.a:-x.a),0);
+let q='';
+function home(){
+ const tot=D.p.reduce((s,p)=>s+Math.max(bal(p.id),0),0);
+ $('#app').innerHTML=`<div class="c">مجموع الديون لك<br><b class="red" style="font-size:26px">${fmt(tot)}</b></div>
+ <div class="c"><input id="n" placeholder="اسم الشخص"><input id="ph" type="tel" placeholder="رقم الهاتف (اختياري)"><button onclick="addP()">إضافة شخص</button></div>
+ <input id="q" placeholder="🔍 بحث" value="${esc(q)}" oninput="q=this.value;lst()">
+ <div id="L"></div><button class="l" onclick="bk()">💾 نسخة احتياطية / استرجاع</button>`;
+ lst();
+}
+function lst(){
+ const L=D.p.map(p=>({...p,b:bal(p.id)})).filter(p=>p.n.includes(q)).sort((a,b)=>b.b-a.b);
+ $('#L').innerHTML=L.map(p=>`<div class="c r" onclick="pv(${p.id})"><span>${esc(p.n)}</span><b class="${p.b>0?'red':'grn'}">${fmt(p.b)}</b></div>`).join('')||'<small>لا يوجد أشخاص بعد</small>';
+}
+function addP(){const n=$('#n').value.trim();if(!n)return;D.p.push({id:Date.now(),n,ph:$('#ph').value.trim()});save();home()}
+function pv(id){
+ const p=D.p.find(x=>x.id===id);if(!p)return home();
+ const b=bal(id),T=D.t.filter(x=>x.p===id).reverse();
+ let ph=(p.ph||'').replace(/\D/g,'');if(ph.startsWith('0'))ph='964'+ph.slice(1);
+ const msg=encodeURIComponent('السلام عليكم '+p.n+'، تذكير بسيط: المتبقي عليك '+fmt(b)+' دينار. شكراً لك.');
+ $('#app').innerHTML=`<button class="l" onclick="home()">→ رجوع</button>
+ <div class="c"><h3 style="margin:0">${esc(p.n)}</h3><small>${esc(p.ph)}</small><br>المتبقي: <b class="${b>0?'red':'grn'}" style="font-size:24px">${fmt(b)}</b>
+ ${ph&&b>0?`<a target="_blank" href="https://wa.me/${ph}?text=${msg}"><button class="s" style="margin-top:8px">📲 تذكير واتساب</button></a>`:''}</div>
+ <div class="c"><input id="a" type="number" inputmode="decimal" placeholder="المبلغ"><input id="nt" placeholder="ملاحظة"><button class="d" onclick="tx(${id},'d')">+ تسجيل دين</button><button onclick="tx(${id},'p')">− تسجيل تسديد</button></div>
+ ${T.map(x=>`<div class="c r"><span>${x.k==='d'?'دين':'تسديد'} ${esc(x.nt)}<br><small>${x.d}</small></span><span><b>${fmt(x.a)}</b> <button class="l" style="width:auto" onclick="dt(${x.id},${id})">🗑</button></span></div>`).join('')}
+ <button class="d" onclick="dp(${id})">حذف الشخص</button>`;
+}
+function tx(id,k){const a=parseFloat($('#a').value);if(!(a>0))return alert('اكتب المبلغ');
+ D.t.push({id:Date.now(),p:id,a,k,nt:$('#nt').value.trim(),d:new Date().toISOString().slice(0,10)});save();pv(id)}
+function dt(t,id){if(confirm('حذف هذه العملية؟')){D.t=D.t.filter(x=>x.id!==t);save();pv(id)}}
+function dp(id){if(confirm('حذف الشخص وكل عملياته؟')){D.p=D.p.filter(x=>x.id!==id);D.t=D.t.filter(x=>x.p!==id);save();home()}}
+function bk(){$('#app').innerHTML=`<button class="l" onclick="home()">→ رجوع</button>
+ <div class="c"><b>نسخة احتياطية</b><br><small>انسخ النص وخزنه بمكان آمن</small><textarea id="j" rows="6" readonly>${esc(JSON.stringify(D))}</textarea><button onclick="navigator.clipboard.writeText($('#j').value).then(()=>alert('تم النسخ'))">نسخ</button></div>
+ <div class="c"><b>استرجاع</b><textarea id="r" rows="4" placeholder="الصق النسخة هنا"></textarea><button class="s" onclick="rs()">استرجاع</button></div>`}
+function rs(){try{const o=JSON.parse($('#r').value);if(!Array.isArray(o.p)||!Array.isArray(o.t))throw 0;if(confirm('سيتم استبدال البيانات الحالية. متأكد؟')){D=o;save();home()}}catch(e){alert('النص غير صحيح')}}
+home();
+</script></body></html>
